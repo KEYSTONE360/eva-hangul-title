@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>에반게리온 한글 타이틀 카드</title>
+<style>
+@font-face{font-family:EvaHangul;src:url(EVA-Hangul-Mincho-Terminal-Edge.ttf) format('truetype');font-display:block}
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#151719;color:#f1efe8;--line:#464746;--accent:#f4d27e}
+*{box-sizing:border-box}body{margin:0}main{max-width:1180px;margin:auto;padding:clamp(20px,4vw,54px)}h1{margin:0 0 26px;font-size:clamp(25px,4vw,43px);letter-spacing:-.055em}.workspace{display:grid;grid-template-columns:minmax(250px,330px) minmax(0,1fr);gap:clamp(22px,4vw,49px);align-items:start}
+form{border-top:2px solid var(--accent);padding-top:14px}label{display:block;margin:0 0 12px;font-size:.84rem;font-weight:650}input,select,textarea,button{font:inherit;color:inherit}input:not([type=range]),select,textarea{display:block;width:100%;border:1px solid var(--line);background:#222527;border-radius:5px;padding:8px 10px;margin-top:5px}textarea{resize:vertical;min-height:80px}input[type=range]{width:100%;accent-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}[hidden]{display:none!important}
+.pair,.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{margin-top:15px}button{cursor:pointer;padding:10px;border:1px solid var(--line);border-radius:5px;background:#272a2b;font-weight:700}button[type=submit]{background:var(--accent);color:#201b12;border-color:transparent}button:disabled{opacity:.5;cursor:default}
+figure{margin:0;min-width:0}canvas{display:block;background:#000;width:100%;height:auto;aspect-ratio:4/3;border:1px solid var(--line)}figcaption,#status,small{color:#bdbbb2;font-size:.82rem;line-height:1.55}figcaption{margin-top:8px}#status{min-height:2.5em}details{margin-top:26px;border-top:1px solid var(--line);padding-top:14px;max-width:780px}summary{cursor:pointer}details p{color:#cbc8bd;line-height:1.65}a{color:var(--accent)}@media(max-width:740px){.workspace{grid-template-columns:1fr;gap:16px}}
+</style>
+<main>
+<h1>에반게리온 한글 타이틀 카드</h1>
+<div class="workspace">
+<form id="editor">
+<label>카드 구성 <select id="layout"><option value="tv">TV판 한글 서브타이틀</option><option value="stack">3줄 로고 + 서브타이틀</option></select></label>
+<div id="logoFields" hidden>
+<label>첫째 줄 <input id="first" value="신세기" maxlength="100"></label>
+<label>둘째 줄 <input id="second" value="신세기 복음" maxlength="100"></label>
+<label>셋째 줄 <input id="third" value="에반게리온" maxlength="100"></label>
+</div>
+<label>회차 표기 <input id="episode" value="최종화" maxlength="100"></label>
+<label>타이틀 <textarea id="title" rows="3" maxlength="1200">세계의 중심에서
+나를 외친
+짐승</textarea></label>
+<div class="pair">
+<label>타이틀 정렬 <select id="align"><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label>
+<label>출력 해상도 <select id="size"><option value="1200">1200 × 900</option><option value="640">640 × 480</option><option value="1920">1920 × 1440</option></select></label>
+</div>
+<label>화질 <select id="quality"><option value="tv" selected>TV판 질감 적용</option><option value="clean">적용 안 함</option></select></label>
+<div class="actions"><button id="generate" type="submit" disabled>생성</button><button id="save" type="button" disabled>PNG 다운로드</button></div>
+<p id="status" role="status">한글 서체를 불러오는 중입니다.</p>
+</form>
+<figure><canvas id="preview" width="1200" height="900" role="img" aria-label="타이틀 카드 미리보기"></canvas><figcaption id="caption">4:3 미리보기</figcaption></figure>
+</div>
+<details><summary>TV판 화질 재현 기준</summary>
+<p>TV판 질감을 켜면 중간 래스터, 부드러운 획 경계, 밝은 획 주변의 약한 번짐, 휘도 입자와 미세한 행별 흔들림을 적용합니다. 적용 안 함을 선택하면 출력 해상도에서 그린 선명한 흑백 카드를 그대로 사용합니다.</p>
+<p>한글 서브타이틀 구성은 공개 TV판 카드의 4:3 구도를 따릅니다. 3줄 로고 구성은 제공된 500 × 300 이미지의 5:3 구도와 흑백 레벨을 참고했습니다. 질감 수치는 원본 방송 신호를 계측한 값이 아닌 시각적 모델입니다. PNG 한 장에서 재현할 수 있는 효과를 대상으로 합니다. <a href="https://commons.wikimedia.org/wiki/File:NGE_title_card_ep26_jp.png">최종화 카드</a> · <a href="https://www.evangelion.jp/news/eva_bdboxse/">공식 HD 리마스터 자료</a> · <a href="https://ir.lib.shimane-u.ac.jp/48855/files/769">TV판 조판 연구</a></p>
+<p><a href="OFL.txt">한글 서체 라이선스 (SIL OFL 1.1)</a></p></details>
+</main>
+<script>
+'use strict';
+const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(element => [element.id, element]));
+const segmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' });
+const face = 'EvaHangul, "Malgun Gothic", serif';
+const reference = document.createElement('canvas');
+const intermediate = document.createElement('canvas');
+const softened = document.createElement('canvas');
+const bloom = document.createElement('canvas');
+const measure = reference.getContext('2d');
+let dirty = true;
+let fontReady = false;
+
+function glyphs(text) {
+  return Array.from(segmenter.segment(text.normalize('NFC')), part => part.segment);
+}
+
+function canvasFont(size, family) {
+  return family.startsWith('bold ') ? `bold ${size}px ${family.slice(5)}` : `${size}px ${family}`;
+}
+
+function lineMetrics(context, text, size, family = face) {
+  context.font = canvasFont(size, family);
+  const tracking = size * .022;
+  let width = 0, ascent = 0, descent = 0;
+  const positioned = [];
+  for (const glyph of glyphs(text)) {
+    const metric = context.measureText(glyph);
+    if (!glyph.trim()) {
+      width += metric.width;
+      continue;
+    }
+    const inkWidth = metric.actualBoundingBoxLeft + metric.actualBoundingBoxRight;
+    const advance = Math.max(metric.width, inkWidth);
+    positioned.push([glyph, width + (advance - inkWidth) / 2 + metric.actualBoundingBoxLeft]);
+    width += advance + tracking;
+    ascent = Math.max(ascent, metric.actualBoundingBoxAscent);
+    descent = Math.max(descent, metric.actualBoundingBoxDescent);
+  }
+  return { positioned, width: Math.max(0, width - tracking), ascent, descent, size };
+}
+
+function wrap(context, text, size, maxWidth, family) {
+  const lines = [];
+  for (const paragraph of text.split(/\r?\n/)) {
+    let line = '';
+    for (const word of paragraph.trim().split(/\s+/u)) {
+      const next = line ? `${line} ${word}` : word;
+      if (lineMetrics(context, next, size, family).width <= maxWidth) {
+        line = next;
+        continue;
+      }
+      if (line) lines.push(line);
+      line = '';
+      for (const glyph of glyphs(word)) {
+        if (line && lineMetrics(context, line + glyph, size, family).width > maxWidth) {
+          lines.push(line);
+          line = '';
+        }
+        line += glyph;
+      }
+    }
+    lines.push(line);
+  }
+  return lines.map(line => lineMetrics(context, line, size, family));
+}
+
+function fit(context, text, box, maxSize, multiline, family = face) {
+  function plan(size) {
+    const lines = multiline ? wrap(context, text, size, box.w, family) : [lineMetrics(context, text, size, family)];
+    const gap = size * .105;
+    const heights = lines.map(line => Math.max(size * .55, line.ascent + line.descent));
+    const height = heights.reduce((total, value) => total + value, 0) + gap * (lines.length - 1);
+    const width = Math.max(...lines.map(line => line.width));
+    return { lines, gap, heights, height, width, size };
+  }
+  let low = .01, high = maxSize;
+  for (let step = 0; step < 15; step++) {
+    const mid = (low + high) / 2;
+    const candidate = plan(mid);
+    if (candidate.height <= box.h && candidate.width <= box.w) low = mid;
+    else high = mid;
+  }
+  return plan(low);
+}
+
+function drawBlock(text, box, cap, alignment, multiline = false, sharedAxis = false, style = {}) {
+  if (!text.trim()) return Infinity;
+  const family = style.family || face;
+  const maxWidth = style.maxScale ? box.w / .64 : box.w;
+  const plan = fit(measure, text, {...box, w:maxWidth}, cap, multiline, family);
+  const scaleX = Math.min(style.maxScale || 1, box.w / Math.max(1, plan.width));
+  let top = box.y + (box.h - plan.height) / 2;
+  for (const [index, line] of plan.lines.entries()) {
+    const spare = box.w - (sharedAxis ? plan.width : line.width) * scaleX;
+    const x = box.x + (alignment === 'center' ? spare / 2 : alignment === 'right' ? spare : 0);
+    const inset = sharedAxis && alignment === 'right' ? (plan.width - line.width) * scaleX : 0;
+    measure.save();
+    measure.translate(x + inset, 0);
+    measure.scale(scaleX, 1);
+    measure.font = canvasFont(line.size, family);
+    const baseline = top + (plan.heights[index] - line.ascent - line.descent) / 2 + line.ascent;
+    for (const [glyph, dx] of line.positioned) measure.fillText(glyph, dx, baseline);
+    measure.restore();
+    top += plan.heights[index] + plan.gap;
+  }
+  return plan.size;
+}
+
+function texture(target, source, mode, stack) {
+  const width = source.width, height = source.height;
+  if (mode === 'clean') {
+    target.drawImage(source, 0, 0);
+    return;
+  }
+  const strength = .65;
+  const rasterWidth = 640;
+  const rasterHeight = Math.round(rasterWidth * height / width);
+  for (const layer of [intermediate, softened, bloom]) {
+    layer.width = rasterWidth;
+    layer.height = rasterHeight;
+  }
+  const raster = intermediate.getContext('2d', {willReadFrequently: true});
+  raster.imageSmoothingQuality = 'high';
+  raster.drawImage(source, 0, 0, rasterWidth, rasterHeight);
+  const soft = softened.getContext('2d', {willReadFrequently: true});
+  const halo = bloom.getContext('2d', {willReadFrequently: true});
+  soft.filter = `blur(${.85 * strength}px)`;
+  soft.drawImage(intermediate, 0, 0);
+  halo.filter = `blur(${2.2 * strength}px)`;
+  halo.drawImage(intermediate, 0, 0);
+  const sharp = raster.getImageData(0, 0, rasterWidth, rasterHeight);
+  const blur = soft.getImageData(0, 0, rasterWidth, rasterHeight).data;
+  const glow = halo.getImageData(0, 0, rasterWidth, rasterHeight).data;
+  const result = raster.createImageData(rasterWidth, rasterHeight);
+  let seed = 0x43cc8a9b;
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  for (let y = 0; y < rasterHeight; y++) {
+    const row = y * rasterWidth;
+    const drift = (random() - .5) * 1.25 * strength;
+    const lineNoise = (random() - .5) * 3.4 * strength;
+    for (let x = 0; x < rasterWidth; x++) {
+      const output = (row + x) * 4;
+      const left = (row + Math.max(0, x - 1)) * 4;
+      const right = (row + Math.min(rasterWidth - 1, x + 1)) * 4;
+      const shifted = blur[output] + Math.abs(drift) * (blur[drift > 0 ? right : left] - blur[output]);
+      const horizontal = .68 * shifted + .16 * (blur[left] + blur[right]);
+      const mix = .74 * strength;
+      const ink = sharp.data[output] * (1 - mix) + horizontal * mix;
+      const haloValue = Math.max(0, glow[output] - ink) * .29 * strength;
+      const noise = (random() + random() - 1) * (stack ? 9 : 12) * strength;
+      const value = stack ? 16 + .77 * ink + haloValue * .75 + noise * (.35 + .65 * ink / 255) + .4 * lineNoise
+        : ink * (1 - .055 * strength) + haloValue + 2 * strength + noise + lineNoise;
+      result.data[output] = value;
+      result.data[output + 1] = value;
+      result.data[output + 2] = value;
+      if (stack) {
+        const edge = (blur[right] - blur[left]) / 255;
+        result.data[output] += 9 * edge + ink * .013;
+        result.data[output + 2] -= 9 * edge + ink * .019;
+      }
+      result.data[output + 3] = 255;
+    }
+  }
+  raster.putImageData(result, 0, 0);
+  target.imageSmoothingQuality = 'high';
+  target.drawImage(intermediate, 0, 0, width, height);
+}
+
+function render() {
+  const stacked = ui.layout.value === 'stack';
+  const width = Number(ui.size.value), height = Math.round(width * (stacked ? .6 : .75));
+  reference.width = ui.preview.width = width;
+  reference.height = ui.preview.height = height;
+  ui.preview.style.aspectRatio = `${width}/${height}`;
+  measure.fillStyle = '#000';
+  measure.fillRect(0, 0, width, height);
+  measure.scale(width / 1200, width / 1200);
+  measure.fillStyle = '#fff';
+  measure.textBaseline = 'alphabetic';
+  const title = ui.title.value.trim();
+  const episode = ui.episode.value.trim();
+  const alignment = ui.align.value;
+  let smallest;
+  if (stacked) {
+    const logoStyle = {maxScale:1.03};
+    const sans = 'bold "Arial Narrow", Arial, "Malgun Gothic", sans-serif';
+    smallest = Math.min(
+      drawBlock(ui.first.value, {x:82,y:28,w:278,h:93}, 154, 'left', false, false, logoStyle),
+      drawBlock(ui.second.value, {x:82,y:137,w:429,h:92}, 154, 'left', false, false, logoStyle),
+      drawBlock(ui.third.value, {x:82,y:248,w:1020,h:190}, 252, 'left', false, false, logoStyle),
+      drawBlock(episode, {x:82,y:502,w:335,h:58}, 78, 'left', false, false, {family:sans}),
+      drawBlock(title, {x:82,y:594,w:1020,h:94}, 127, alignment, true, false, {family:sans}));
+  } else {
+    drawBlock(episode, {x:168,y:81,w:864,h:123}, 108, 'center');
+    smallest = drawBlock(title, {x:150,y:236,w:900,h:550}, 177, alignment, true, alignment === 'left');
+  }
+  texture(ui.preview.getContext('2d'), reference, ui.quality.value, stacked);
+  const label = ui.quality.selectedOptions[0].textContent;
+  ui.preview.setAttribute('aria-label', `${episode} ${title || '빈 타이틀 카드'}`.trim());
+  ui.caption.textContent = `${stacked ? '5:3' : '4:3'} · ${width} × ${height} · ${label}`;
+  ui.status.textContent = smallest < 27 ? '모든 줄을 넣기 위해 글자 크기를 줄였습니다. 읽기 쉽도록 문구를 줄여 보세요.' : '카드를 생성했습니다.';
+  ui.save.disabled = dirty = false;
+}
+
+function updateForm() {
+  const stacked = ui.layout.value === 'stack';
+  ui.logoFields.hidden = !stacked;
+  for (const option of ui.size.options) {
+    const width = Number(option.value);
+    option.textContent = `${width} × ${Math.round(width * (stacked ? .6 : .75))}`;
+  }
+}
+
+ui.editor.addEventListener('input', () => {
+  updateForm();
+  dirty = true;
+  if (fontReady) ui.status.textContent = '입력이 변경됐습니다. 생성 또는 PNG 다운로드로 반영됩니다.';
+});
+ui.layout.addEventListener('change', () => {
+  ui.align.value = ui.layout.value === 'stack' ? 'right' : 'left';
+});
+ui.editor.addEventListener('submit', event => {
+  event.preventDefault();
+  if (fontReady) render();
+});
+ui.save.addEventListener('click', () => {
+  if (!fontReady) return;
+  if (dirty) render();
+  ui.preview.toBlob(blob => {
+    if (!blob) {
+      ui.status.textContent = 'PNG를 생성하지 못했습니다.';
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const name = ui.episode.value.trim().replace(/[<>:"/\\|?*]/g, character => String.fromCharCode(character.charCodeAt(0) + 0xfee0))
+      .replace(/[\x00-\x1f]/g, '').replace(/[. ]+$/g, '');
+    const safeName = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name) ? `_${name}` : name;
+    link.download = `${safeName || 'eva-hangul-title'}.png`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }, 'image/png');
+});
+updateForm();
+document.fonts.load('48px EvaHangul', '한글타이틀').then(faces => {
+  if (!faces.length) throw new Error('Missing font');
+  fontReady = true;
+  ui.generate.disabled = false;
+  render();
+}).catch(() => { ui.status.textContent = '한글 서체를 불러오지 못했습니다. 페이지를 새로고침해 주세요.'; });
+</script>
+</html>
